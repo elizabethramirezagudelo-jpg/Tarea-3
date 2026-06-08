@@ -1,71 +1,55 @@
+import streamlit as st
 import datos
 import clasificador
 
-def dibujar_imagen(imagen):
-    """Dibuja la matriz de 3x3 en la consola usando caracteres visuales."""
-    for i in range(0, 9, 3):
-        fila = imagen[i:i+3]
-        # Cambia 1 por bloque lleno y 0 por bloque vacío
-        print(" ".join(["██" if pixel == 1 else "░░" for pixel in fila]))
+st.set_page_config(page_title="Clasificador de Patrones", layout="centered")
 
-def ejecutar_interfaz():
-    # Inicializamos los 9 pesos en 0.0 y el threshold en 0.0
-    pesos = [0.0] * 9
-    threshold = 0.0
+st.title("🧠 Máquina de Decisión: Clasificador de 'T'")
+st.write("Tarea 3 — Construida manualmente en Python puro (Sin librerías de ML).")
 
-    while True:
-        print("\n" + "="*50)
-        print("       MÁQUINA DE DECISIÓN (PERCEPTRÓN MANUAL) ")
-        print("="*50)
-        print(f"-> Threshold Actual: {threshold}")
-        print(f"-> Pesos Actuales:   {pesos}")
-        print("-"*50)
-        print("1. Modificar Threshold (Umbral)")
-        print("2. Modificar un Peso (Índices del 0 al 8)")
-        print("3. Evaluar Banco de Ejemplos")
-        print("4. Salir del programa")
-        print("-"*50)
-        
-        opcion = input("Selecciona una opción: ")
+# 1. INTERFAZ: Panel lateral para los controles (Sliders y Números)
+st.sidebar.header("🎛️ Configuración de Parámetros")
 
-        if opcion == "1":
-            try:
-                threshold = float(input("Introduce el nuevo valor para el threshold: "))
-            except ValueError:
-                print("Error: Por favor introduce un número válido.")
+# Slider para el Threshold
+threshold = st.sidebar.slider("Modificar Threshold (Umbral)", min_value=-5.0, max_value=10.0, value=0.0, step=0.5)
 
-        elif opcion == "2":
-            try:
-                idx = int(input("¿Qué posición de peso quieres modificar (0 al 8)?: "))
-                if 0 <= idx <= 8:
-                    nuevo_peso = float(input(f"Introduce el nuevo peso para la posición {idx}: "))
-                    pesos[idx] = nuevo_peso
-                else:
-                    print("Error: El índice debe estar entre 0 y 8.")
-            except ValueError:
-                print("Error: Entrada inválida.")
+# Controles para los 9 pesos (organizados en una cuadrícula de 3x3 en el sidebar)
+st.sidebar.subheader("Pesos de los Píxeles (Matriz 3x3)")
+pesos = [0.0] * 9
 
-        elif opcion == "3":
-            print("\n" + "#"*20 + " EVALUANDO EJEMPLOS " + "#"*20)
+for fila_idx in range(3):
+    cols = st.sidebar.columns(3)
+    for col_idx in range(3):
+        idx = fila_idx * 3 + col_idx
+        pesos[idx] = cols[col_idx].number_input(f"Píxel {idx}", min_value=-2.0, max_value=2.0, value=0.0, step=0.5, key=f"w_{idx}")
+
+# 2. EVALUACIÓN DE EJEMPLOS
+st.header("📋 Evaluación del Banco de Ejemplos")
+st.write("Modifica los pesos en la barra lateral para intentar clasificar correctamente estas imágenes.")
+
+# Recorremos los ejemplos que tienes guardados en datos.py
+for clave, (img, nombre) in datos.banco_ejemplos.items():
+    st.subheader(f"Ejemplo {clave}: {nombre}")
+    
+    col_izq, col_der = st.columns(2)
+    
+    with col_izq:
+        st.write("**Visualización del Patrón:**")
+        for i in range(0, 9, 3):
+            fila = img[i:i+3]
+            bloques = " ".join(["⬛" if pixel == 1 else "⬜" for pixel in fila])
+            st.markdown(f"#### {bloques}")
             
-            # Usamos los datos importados desde datos.py
-            for clave, (img, nombre) in datos.banco_examples.items() if hasattr(datos, 'banco_examples') else datos.banco_ejemplos.items():
-                print(f"\n[Ejemplo {clave}] - {nombre}")
-                dibujar_imagen(img)
-                
-                # Llamamos a la lógica importada de clasificador.py
-                score, decision = clasificador.clasificar_patron(img, pesos, threshold)
-                
-                print(f"   Puntaje calculado: {score}")
-                print(f"   Threshold:         {threshold}")
-                print(f"   DECISIÓN FINAL:    --> ¡{decision}! <--")
-            print("#"*60)
-
-        elif opcion == "4":
-            print("\n¡Programa finalizado con éxito!")
-            break
+    with col_der:
+        st.write("**Resultado del Clasificador:**")
+        
+        score, decision = clasificador.clasificar_patron(img, pesos, threshold)
+        
+        st.metric(label="Puntaje Calculado (Score)", value=f"{score:.2f}")
+        
+        if decision == "Es una T":
+            st.success(f"🎯 Decisión: {decision}")
         else:
-            print("Opción no válida. Intenta de nuevo.")
-
-if __name__ == "__main__":
-    ejecutar_interfaz()
+            st.error(f"❌ Decisión: {decision}")
+            
+    st.markdown("---")
